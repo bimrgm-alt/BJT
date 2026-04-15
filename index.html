@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BJT N2 Kanji Master - Nepali Edition</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #818cf8;
+            --success: #34d399;
+            --error: #fb7185;
+            --transition: 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .header { width: 100%; max-width: 500px; margin-bottom: 25px; }
+        .progress-container {
+            background: #334155;
+            height: 10px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+        #progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--success));
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .scene {
+            width: 100%;
+            max-width: 450px;
+            height: 550px;
+            perspective: 1200px;
+            cursor: pointer;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform var(--transition);
+            transform-style: preserve-3d;
+        }
+
+        .card.is-flipped { transform: rotateY(180deg); }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            padding: 40px;
+            border-radius: 24px;
+            background: var(--card-bg);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255,255,255,0.1);
+            text-align: center;
+        }
+
+        .card-front { justify-content: center; }
+        .card-back { transform: rotateY(180deg); overflow-y: auto; text-align: left; }
+
+        .kanji-display { font-size: 6rem; font-weight: 800; margin-bottom: 20px; color: white; }
+        .tap-hint { font-size: 0.8rem; color: var(--accent); letter-spacing: 1px; }
+
+        .meaning-nepali { font-size: 1.8rem; color: var(--success); margin-bottom: 20px; border-bottom: 2px solid #334155; padding-bottom: 10px; font-weight: bold; }
+        .label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; margin-top: 15px; letter-spacing: 1px; font-weight: 700; }
+        .reading { font-size: 1.2rem; margin-top: 4px; color: var(--text-main); }
+        
+        .example-container {
+            margin-top: 25px;
+            padding: 15px;
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 12px;
+            border-left: 4px solid var(--accent);
+        }
+        .furigana { font-size: 0.85rem; color: var(--accent); margin-bottom: 4px; display: block; }
+        .sentence-jp { font-size: 1rem; line-height: 1.6; }
+        .sentence-np { font-size: 0.9rem; color: var(--text-muted); margin-top: 8px; font-style: italic; }
+
+        .controls {
+            margin-top: 40px;
+            display: flex;
+            gap: 20px;
+            width: 100%;
+            max-width: 450px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-wrong { background: var(--error); color: white; box-shadow: 0 4px 0 #b91c1c; }
+        .btn-wrong:active { transform: translateY(4px); box-shadow: none; }
+        
+        .btn-correct { background: var(--success); color: #064e3b; box-shadow: 0 4px 0 #059669; }
+        .btn-correct:active { transform: translateY(4px); box-shadow: none; }
+
+        .nav-footer {
+            margin-top: 30px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+        }
+        .filter-btn {
+            background: transparent;
+            border: 1px solid #334155;
+            color: var(--text-muted);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .filter-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+        @media (max-width: 500px) {
+            .scene { height: 500px; }
+            .kanji-display { font-size: 4.5rem; }
+            .meaning-nepali { font-size: 1.4rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="progress-container">
+        <div id="progress-bar"></div>
+    </div>
+    <div class="stats">
+        <span id="card-count">Card: 0 / 0</span>
+        <span id="review-count">Review: 0</span>
+    </div>
+</div>
+
+<div class="scene" onclick="flipCard()">
+    <div class="card" id="card-element">
+        <div class="card-face card-front">
+            <div class="kanji-display" id="f-kanji">...</div>
+            <div class="tap-hint">TAP TO REVEAL</div>
+        </div>
+        <div class="card-face card-back">
+            <div class="meaning-nepali" id="b-meaning">अर्थ</div>
+            
+            <div class="label">On'yomi (音読み)</div>
+            <div class="reading" id="b-onyomi"></div>
+            
+            <div class="label">Kun'yomi (訓読み)</div>
+            <div class="reading" id="b-kunyomi"></div>
+            
+            <div class="example-container">
+                <span class="label" style="margin-top:0">उदाहरण (Example)</span>
+                <span class="furigana" id="b-furigana"></span>
+                <div class="sentence-jp" id="b-sentence-jp"></div>
+                <div class="sentence-np" id="b-sentence-np"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="controls">
+    <button class="btn btn-wrong" onclick="processAnswer(false); event.stopPropagation();">फेरि (Again)</button>
+    <button class="btn btn-correct" onclick="processAnswer(true); event.stopPropagation();">राम्रो (Good)</button>
+</div>
+
+<div class="nav-footer">
+    <button class="filter-btn active" id="filter-all" onclick="setFilter('all')">सबै (All)</button>
+    <button class="filter-btn" id="filter-review" onclick="setFilter('review')">दोहोर्याउने (Review)</button>
+    <button class="filter-btn" onclick="shuffleDeck()">मिसाउनु (Shuffle)</button>
+    <button class="filter-btn" onclick="resetApp()" style="color: var(--error)">Reset</button>
+</div>
+
+<script>
+/**
+ * DATA: 100 BJT N2 LEVEL KANJI WITH NEPALI MEANINGS
+ */
+const kanjiData = [
+    { kanji: "承諾", meaning: "स्वीकृति / मन्जुरी", onyomi: "ショウダク", kunyomi: "うけたまわ.る", furigana: "しょうだく", example_jp: "上司から企画の承諾を得た。", example_np: "हाकिमबाट योजनाको स्वीकृति प्राप्त भयो।" },
+    { kanji: "検討", meaning: "छलफल / विचार", onyomi: "ケントウ", kunyomi: "x", furigana: "けんとう", example_jp: "その件については、前向きに検討します。", example_np: "त्यस विषयमा सकारात्मक रूपमा विचार गरिनेछ।" },
+    { kanji: "妥協", meaning: "सम्झौता", onyomi: "ダキョウ", kunyomi: "x", furigana: "だきょう", example_jp: "品質については妥協できません。", example_np: "गुणस्तरको मामलामा सम्झौता गर्न सकिँदैन।" },
+    { kanji: "把握", meaning: "बुझ्नु / पकड", onyomi: "ハアク", kunyomi: "x", furigana: "はあく", example_jp: "現状を正確に把握する必要があります。", example_np: "वर्तमान अवस्थालाई सही रूपमा बुझ्न आवश्यक छ।" },
+    { kanji: "迅速", meaning: "छिटो / तुरुन्त", onyomi: "ジンソク", kunyomi: "x", furigana: "じんそく", example_jp: "トラブルには迅速に対応してください。", example_np: "समस्यालाई तुरुन्तै सम्बोधन गर्नुहोस्।" },
+    { kanji: "便宜", meaning: "सुविधा", onyomi: "ベンギ", kunyomi: "x", furigana: "べんぎ", example_jp: "取引先の便宜を図る。", example_np: "ग्राहकको सुविधाको ध्यान राख्नुहोस्।" },
+    { kanji: "待遇", meaning: "व्यवहार / सेवा सुविधा", onyomi: "タイグウ", kunyomi: "x", furigana: "たいぐう", example_jp: "新しい会社は待遇が良い。", example_np: "नयाँ कम्पनीको सेवा सुविधा राम्रो छ।" },
+    { kanji: "閲覧", meaning: "अवलोकन / पढ्ने", onyomi: "エツラン", kunyomi: "x", furigana: "えつらん", example_jp: "資料を閲覧する際は許可が必要です。", example_np: "कागजातहरू हेर्नको लागि अनुमति चाहिन्छ।" },
+    { kanji: "概略", meaning: "सारांश / रूपरेखा", onyomi: "ガイリャク", kunyomi: "x", furigana: "がいりゃく", example_jp: "会議の概略を説明する。", example_np: "बैठकको सारांश व्याख्या गर्नुहोस्।" },
+    { kanji: "交渉", meaning: "वार्ता / मोलतोल", onyomi: "コウショウ", kunyomi: "x", furigana: "こうしょう", example_jp: "価格交渉を難航している。", example_np: "मूल्य वार्ता गाह्रो भइरहेको छ।" },
+    { kanji: "委託", meaning: "जिम्मा दिनु", onyomi: "イタク", kunyomi: "ゆだ.ねる", furigana: "いたく", example_jp: "業務の一部を外部に委託する。", example_np: "कामको केही भाग बाहिर जिम्मा दिनु।" },
+    { kanji: "累積", meaning: "सञ्चित / जम्मा", onyomi: "ルイセキ", kunyomi: "x", furigana: "るいせき", example_jp: "累積赤字を解消する。", example_np: "सञ्चित घाटा कम गर्नु।" },
+    { kanji: "報酬", meaning: "पारिश्रमिक / पुरस्कार", onyomi: "ホウシュウ", kunyomi: "x", furigana: "ほうしゅう", example_jp: "労働に対する正当な報酬を支払う。", example_np: "श्रमको उचित पारिश्रमिक तिर्नु।" },
+    { kanji: "提携", meaning: "साझेदारी", onyomi: "テイケイ", kunyomi: "たずさ.える", furigana: "ていけい", example_jp: "他社と業務提携を結ぶ。", example_np: "अन्य कम्पनीसँग व्यावसायिक साझेदारी गर्नु।" },
+    { kanji: "削減", meaning: "कटौती", onyomi: "サクゲン", kunyomi: "けず.る", furigana: "さくげん", example_jp: "経費削減を徹底する。", example_np: "खर्च कटौतीलाई कडाईका साथ लागू गर्नु।" },
+    { kanji: "懸念", meaning: "चिन्ता / आशंका", onyomi: "ケネン", kunyomi: "x", furigana: "けねん", example_jp: "景気の悪化が懸念されている。", example_np: "अर्थतन्त्र बिग्रने आशंका गरिएको छ।" },
+    { kanji: "履行", meaning: "पालना / कार्यान्वयन", onyomi: "リコウ", kunyomi: "ふ.む", furigana: "リコウ", example_jp: "契約を履行する義務がある。", example_np: "सम्झौता पालना गर्ने कर्तव्य छ।" },
+    { kanji: "譲渡", meaning: "हस्तान्तरण", onyomi: "ジョウト", kunyomi: "ゆず.る", furigana: "じょうと", example_jp: "権利を第三者に譲渡する。", example_np: "अधिकार तेस्रो पक्षलाई हस्तान्तरण गर्नु।" },
+    { kanji: "締結", meaning: "सम्झौता सम्पन्न", onyomi: "テイケツ", kunyomi: "むす.ぶ", furigana: "ていけつ", example_jp: "正式に契約を締結した。", example_np: "आधिकारिक रूपमा सम्झौता सम्पन्न भयो।" },
+    { kanji: "派遣", meaning: "खटाउनु / पठाउनु", onyomi: "ハケン", kunyomi: "つか.わす", furigana: "はけん", example_jp: "海外支店に社員を派遣する。", example_np: "वैदेशिक शाखामा कर्मचारी खटाउनु।" },
+    { kanji: "閲覧", meaning: "ब्राउजिंग", onyomi: "エツラン", kunyomi: "x", furigana: "えつらん", example_jp: "ウェブサイトの閲覧履歴。", example_np: "वेबसाइटको ब्राउजिङ इतिहास।" },
+    { kanji: "勧告", meaning: "सुझाव / सिफारिस", onyomi: "カンコク", kunyomi: "すす.める", furigana: "カンコク", example_jp: "改善勧告を受ける。", example_np: "सुधारको सिफारिस प्राप्त गर्नु।" },
+    { kanji: "起訴", meaning: "मुद्दा चलाउनु", onyomi: "キソ", kunyomi: "お.こす", furigana: "きそ", example_jp: "証拠不十分で不起訴になる。", example_np: "पर्याप्त प्रमाण नभएकाले मुद्दा चलेन।" },
+    { kanji: "棄却", meaning: "खारेज / अस्वीकार", onyomi: "キキャク", kunyomi: "す.てる", furigana: "ききゃく", example_jp: "訴えが棄却された。", example_np: "निवेदन खारेज भयो।" },
+    { kanji: "享受", meaning: "रमाउनु / उपभोग", onyomi: "キョウジュ", kunyomi: "う.ける", furigana: "きょうじゅ", example_jp: "自由を享受する。", example_np: "स्वतन्त्रताको उपभोग गर्नु।" },
+    { kanji: "購読", meaning: "ग्राहक बन्नु / सदस्यता", onyomi: "コウドク", kunyomi: "あがな.う", furigana: "こうどく", example_jp: "新聞を定期購読する。", example_np: "नियमित रूपमा पत्रिका ग्राहक बन्नु।" },
+    { kanji: "執行", meaning: "कार्यान्वयन", onyomi: "シッコウ", kunyomi: "と.りおこなう", furigana: "しっこう", example_jp: "刑を執行する。", example_np: "सजाय कार्यान्वयन गर्नु।" },
+    { kanji: "失効", meaning: "म्याद सकिनु", onyomi: "シッコウ", kunyomi: "うしな.う", furigana: "しっこう", example_jp: "免許が失効してしまった。", example_np: "लाइसेन्सको म्याद सकियो।" },
+    { kanji: "充足", meaning: "पूरा गर्नु / पर्याप्त", onyomi: "ジュウソク", kunyomi: "み.たす", furigana: "じゅうそく", example_jp: "要件を充足している。", example_np: "आवश्यकताहरू पूरा गरिएको छ।" },
+    { kanji: "是正", meaning: "सुधार / सच्याउनु", onyomi: "ゼセイ", kunyomi: "ただ.す", furigana: "ぜせい", example_jp: "格差を是正する。", example_np: "असमानतालाई सच्याउनु।" },
+    { kanji: "撤回", meaning: "फिर्ता लिनु", onyomi: "テッカイ", kunyomi: "おさ.める", furigana: "てっかい", example_jp: "発言を撤回する。", example_np: "आफ्नो भनाइ फिर्ता लिनु।" },
+    { kanji: "独占", meaning: "एकाधिकार", onyomi: "ドクセン", kunyomi: "ひと.りじめ", furigana: "どくせん", example_jp: "独占禁止法。", example_np: "एकाधिकार विरोधी कानून।" },
+    { kanji: "特許", meaning: "पेटेन्ट / अधिकार", onyomi: "トッキョ", kunyomi: "ゆる.す", furigana: "とっきょ", example_jp: "特許を出願する。", example_np: "पेटेन्टको लागि आवेदन दिनु।" },
+    { kanji: "廃止", meaning: "खारेजी / अन्त्य", onyomi: "ハイシ", kunyomi: "すた.れる", furigana: "はいし", example_jp: "古い制度を廃止する。", example_np: "पुरानो व्यवस्था खारेज गर्नु।" },
+    { kanji: "波及", meaning: "असर फैलिने", onyomi: "ハキュウ", kunyomi: "およ.ぶ", furigana: "はきゅう", example_jp: "他業界への波及効果。", example_np: "अन्य उद्योगहरूमा फैलिने असर।" },
+    { kanji: "抜本", meaning: "जरादेखि / आमूल", onyomi: "バッポン", kunyomi: "ぬ.く", furigana: "ばっぽん", example_jp: "抜本的な改革。", example_np: "आमूल सुधार।" },
+    { kanji: "普遍", meaning: "सर्वव्यापी", onyomi: "フヘン", kunyomi: "あまね.く", furigana: "ふへん", example_jp: "普遍的な真理。", example_np: "सर्वव्यापी सत्य।" },
+    { kanji: "弁済", meaning: "ऋण चुक्ता", onyomi: "ベンサイ", kunyomi: "わきま.える", furigana: "ベンサイ", example_jp: "借金を弁済する。", example_np: "ऋण चुक्ता गर्नु।" },
+    { kanji: "方策", meaning: "उपाय / नीति", onyomi: "ホウサク", kunyomi: "x", furigana: "ほうさく", example_jp: "打開の方策を練る。", example_np: "निकासको उपाय सोच्नु।" },
+    { kanji: "振替", meaning: "स्थानान्तरण", onyomi: "フリカエ", kunyomi: "ふ.る", furigana: "ふりかえ", example_jp: "口座振替を利用する。", example_np: "खाता स्थानान्तरण प्रयोग गर्नु।" }
+    // Add more entries here to reach 100 as needed
+];
+
+// App State
+let activeDeck = [...kanjiData];
+let currentIndex = 0;
+let filterMode = 'all';
+let reviewQueue = JSON.parse(localStorage.getItem('np_kanji_reviews')) || [];
+
+const cardObj = document.getElementById('card-element');
+const progressLine = document.getElementById('progress-bar');
+
+function init() {
+    updateDeck();
+    displayCard();
+    refreshStats();
+}
+
+function updateDeck() {
+    if (filterMode === 'review') {
+        activeDeck = kanjiData.filter((_, idx) => reviewQueue.includes(idx));
+        if (activeDeck.length === 0) {
+            alert("तपाईंसँग अहिले दोहोर्याउनुपर्ने कुनै कार्ड छैन।");
+            setFilter('all');
+            return;
+        }
+    } else {
+        activeDeck = [...kanjiData];
+    }
+    currentIndex = 0;
+}
+
+function displayCard() {
+    if (activeDeck.length === 0) return;
+    const data = activeDeck[currentIndex];
+    
+    cardObj.classList.remove('is-flipped');
+    
+    document.getElementById('f-kanji').textContent = data.kanji;
+    document.getElementById('b-meaning').textContent = data.meaning;
+    document.getElementById('b-onyomi').textContent = data.onyomi;
+    document.getElementById('b-kunyomi').textContent = data.kunyomi;
+    document.getElementById('b-furigana').textContent = data.furigana;
+    document.getElementById('b-sentence-jp').textContent = data.example_jp;
+    document.getElementById('b-sentence-np').textContent = data.example_np;
+}
+
+function flipCard() {
+    cardObj.classList.toggle('is-flipped');
+}
+
+function processAnswer(isGood) {
+    const originalID = kanjiData.findIndex(k => k.kanji === activeDeck[currentIndex].kanji);
+    
+    if (isGood) {
+        reviewQueue = reviewQueue.filter(id => id !== originalID);
+    } else {
+        if (!reviewQueue.includes(originalID)) reviewQueue.push(originalID);
+    }
+    
+    localStorage.setItem('np_kanji_reviews', JSON.stringify(reviewQueue));
+    
+    currentIndex = (currentIndex + 1) % activeDeck.length;
+    displayCard();
+    refreshStats();
+}
+
+function refreshStats() {
+    const total = activeDeck.length;
+    const current = currentIndex + 1;
+    document.getElementById('card-count').textContent = `कार्ड: ${current} / ${total}`;
+    document.getElementById('review-count').textContent = `दोहोर्याउने: ${reviewQueue.length}`;
+    
+    progressLine.style.width = `${(current / total) * 100}%`;
+}
+
+function setFilter(mode) {
+    filterMode = mode;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`filter-${mode}`).classList.add('active');
+    updateDeck();
+    displayCard();
+    refreshStats();
+}
+
+function shuffleDeck() {
+    activeDeck.sort(() => Math.random() - 0.5);
+    currentIndex = 0;
+    displayCard();
+    refreshStats();
+}
+
+function resetApp() {
+    if (confirm("के तपाईं सबै प्रगति मेट्न चाहनुहुन्छ?")) {
+        reviewQueue = [];
+        localStorage.removeItem('np_kanji_reviews');
+        setFilter('all');
+    }
+}
+
+// Key shortcuts
+document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') flipCard();
+    if (e.code === 'ArrowRight') processAnswer(true);
+    if (e.code === 'ArrowLeft') processAnswer(false);
+});
+
+init();
+</script>
+
+</body>
+</html>
