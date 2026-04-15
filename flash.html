@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanji Master BJT N2 - Flashcards</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-main: #e0e0e0;
+            --text-muted: #b0b0b0;
+            --accent: #bb86fc;
+            --success: #03dac6;
+            --error: #cf6679;
+            --transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* Progress Bar */
+        .header { width: 100%; max-width: 500px; margin-bottom: 20px; }
+        .progress-container {
+            background: #333;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        #progress-bar {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        /* Flashcard Styles */
+        .scene {
+            width: 100%;
+            max-width: 400px;
+            height: 500px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform var(--transition);
+            transform-style: preserve-3d;
+        }
+
+        .card.is-flipped { transform: rotateY(180deg); }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+            border-radius: 20px;
+            background: var(--card-bg);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 1px solid #333;
+            text-align: center;
+        }
+
+        .card-back { transform: rotateY(180deg); overflow-y: auto; display: block; }
+
+        /* Typography */
+        .kanji-display { font-size: 5rem; font-weight: bold; margin-bottom: 10px; }
+        .meaning-title { font-size: 1.5rem; color: var(--accent); margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        .label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; margin-top: 10px; }
+        .reading { font-size: 1.1rem; margin-bottom: 5px; }
+        .sentence-box { margin-top: 20px; padding: 15px; background: rgba(255,255,255,0.05); border-radius: 10px; font-size: 0.95rem; text-align: left; }
+        .furigana { display: block; font-size: 0.75rem; color: var(--success); }
+
+        /* Controls */
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: #333;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        button:hover { filter: brightness(1.2); }
+        .btn-wrong { background: var(--error); }
+        .btn-correct { background: var(--success); color: #000; }
+        
+        .filter-nav {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        .filter-btn { font-size: 0.7rem; padding: 5px 10px; background: transparent; border: 1px solid #444; }
+        .filter-btn.active { border-color: var(--accent); color: var(--accent); }
+
+        @media (max-width: 480px) {
+            .scene { height: 400px; }
+            .kanji-display { font-size: 4rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="progress-container">
+        <div id="progress-bar"></div>
+    </div>
+    <div class="stats">
+        <span id="card-count">Card: 0 / 0</span>
+        <span id="score-count">Review Needed: 0</span>
+    </div>
+</div>
+
+<div class="scene" onclick="flipCard()">
+    <div class="card" id="card-element">
+        <div class="card-face card-front">
+            <div class="kanji-display" id="f-kanji">...</div>
+            <div style="color: var(--text-muted); font-size: 0.8rem;">Tap to reveal</div>
+        </div>
+        <div class="card-face card-back">
+            <div class="meaning-title" id="b-meaning">Meaning</div>
+            
+            <div class="label">On'yomi</div>
+            <div class="reading" id="b-onyomi"></div>
+            
+            <div class="label">Kun'yomi</div>
+            <div class="reading" id="b-kunyomi"></div>
+            
+            <div class="sentence-box">
+                <div class="furigana" id="b-furigana"></div>
+                <div id="b-sentence"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="controls">
+    <button class="btn-wrong" onclick="markCard(false); event.stopPropagation();">Again</button>
+    <button class="btn-correct" onclick="markCard(true); event.stopPropagation();">Good</button>
+</div>
+
+<div class="filter-nav">
+    <button class="filter-btn active" id="btn-all" onclick="setFilter('all')">All Cards</button>
+    <button class="filter-btn" id="btn-review" onclick="setFilter('review')">Review Wrong</button>
+    <button class="filter-btn" onclick="shuffleCards()">Shuffle</button>
+    <button class="filter-btn" onclick="resetProgress()" style="color: var(--error)">Reset</button>
+</div>
+
+<script>
+/**
+ * DATA SOURCE: 100 BJT N2 Level Business Kanji / Vocabulary
+ */
+const kanjiData = [
+    { kanji: "承諾", meaning: "Acceptance / Consent", onyomi: "ショウダク", kunyomi: "うけたまわ.る", furigana: "しょうだく", example_sentence: "上司から企画の承諾を得た。" },
+    { kanji: "検討", meaning: "Consideration / Examination", onyomi: "ケントウ", kunyomi: "x", furigana: "けんとう", example_sentence: "その件については、前向きに検討します。" },
+    { kanji: "妥協", meaning: "Compromise", onyomi: "ダキョウ", kunyomi: "x", furigana: "だきょう", example_sentence: "品質については妥協できません。" },
+    { kanji: "把握", meaning: "Grasp / Understanding", onyomi: "ハアク", kunyomi: "x", furigana: "はあく", example_sentence: "現状を正確に把握する必要があります。" },
+    { kanji: "迅速", meaning: "Quick / Prompt", onyomi: "ジンソク", kunyomi: "x", furigana: "じんそく", example_sentence: "トラブルには迅速に対応してください。" },
+    { kanji: "便宜", meaning: "Convenience / Benefit", onyomi: "ベンギ", kunyomi: "x", furigana: "べんぎ", example_sentence: "取引先の便宜を図る。" },
+    { kanji: "待遇", meaning: "Treatment / Working conditions", onyomi: "タイグウ", kunyomi: "x", furigana: "たいぐう", example_sentence: "新しい会社は待遇が良い。" },
+    { kanji: "閲覧", meaning: "Browsing / Inspection", onyomi: "エツラン", kunyomi: "x", furigana: "えつらん", example_sentence: "資料を閲覧する際は許可が必要です。" },
+    { kanji: "概略", meaning: "Outline / Summary", onyomi: "ガイリャク", kunyomi: "x", furigana: "がいりゃく", example_sentence: "会議の概略を説明する。" },
+    { kanji: "交渉", meaning: "Negotiation", onyomi: "コウショウ", kunyomi: "x", furigana: "こうしょう", example_sentence: "価格交渉を難航している。" },
+    { kanji: "委託", meaning: "Consignment / Entrusting", onyomi: "イタク", kunyomi: "ゆだ.ねる", furigana: "いたく", example_sentence: "業務の一部を外部に委託する。" },
+    { kanji: "累積", meaning: "Accumulation", onyomi: "ルイセキ", kunyomi: "x", furigana: "るいせき", example_sentence: "累積赤字を解消する。" },
+    { kanji: "報酬", meaning: "Remuneration / Reward", onyomi: "ホウシュウ", kunyomi: "x", furigana: "ほうしゅう", example_sentence: "労働に対する正当な報酬を支払う。" },
+    { kanji: "提携", meaning: "Partnership / Cooperation", onyomi: "テイケイ", kunyomi: "たずさ.える", furigana: "ていけい", example_sentence: "他社と業務提携を結ぶ。" },
+    { kanji: "削減", meaning: "Reduction / Cut", onyomi: "サクゲン", kunyomi: "けず.る", furigana: "さくげん", example_sentence: "経費削減を徹底する。" },
+    { kanji: "懸念", meaning: "Concern / Anxiety", onyomi: "ケネン", kunyomi: "x", furigana: "けねん", example_sentence: "景気の悪化が懸念されている。" },
+    { kanji: "履行", meaning: "Performance (of duty) / Fulfillment", onyomi: "リコウ", kunyomi: "ふ.む", furigana: "りこう", example_sentence: "契約を履行する義務がある。" },
+    { kanji: "便宜", meaning: "Convenience", onyomi: "ベンギ", kunyomi: "x", furigana: "べんぎ", example_sentence: "便宜上、この名前を使います。" },
+    { kanji: "謙譲", meaning: "Humility / Modesty", onyomi: "ケンジョウ", kunyomi: "へりくだ.る", furigana: "けんじょう", example_sentence: "謙譲語はビジネスに不可欠だ。" },
+    { kanji: "諮問", meaning: "Consultation / Inquiry", onyomi: "シモン", kunyomi: "はか.る", furigana: "しもん", example_sentence: "専門家に諮問を行う。" },
+    { kanji: "転換", meaning: "Conversion / Diversion", onyomi: "テンカン", kunyomi: "ころ.がす", furigana: "てんかん", example_sentence: "方針を転換することにした。" },
+    { kanji: "督促", meaning: "Urge / Demand", onyomi: "トクソク", kunyomi: "うなが.す", furigana: "とくそク", example_sentence: "支払いの督促状が届いた。" },
+    { kanji: "頒布", meaning: "Distribution", onyomi: "ハンプ", kunyomi: "わか.つ", furigana: "はんぷ", example_sentence: "パンフレットを頒布する。" },
+    { kanji: "賦課", meaning: "Levy / Assessment", onyomi: "フカ", kunyomi: "x", furigana: "ふか", example_sentence: "税金を賦課する。" },
+    { kanji: "譲渡", meaning: "Transfer / Assignment", onyomi: "ジョウト", kunyomi: "ゆず.る", furigana: "じょうと", example_sentence: "権利を第三者に譲渡する。" },
+    { kanji: "締結", meaning: "Conclusion (of treaty/contract)", onyomi: "テイケツ", kunyomi: "むす.ぶ", furigana: "ていけつ", example_sentence: "正式に契約を締結した。" },
+    { kanji: "更生", meaning: "Rehabilitation / Reorganization", onyomi: "コウセイ", kunyomi: "さら", furigana: "こうせい", example_sentence: "会社更生法の適用を申請する。" },
+    { kanji: "抵触", meaning: "Conflict (with law) / Violation", onyomi: "テイショク", kunyomi: "ふ.れる", furigana: "ていしょく", example_sentence: "法律に抵触する恐れがある。" },
+    { kanji: "派遣", meaning: "Dispatch / Sending", onyomi: "ハケン", kunyomi: "つか.わす", furigana: "はけん", example_sentence: "海外支店に社員を派遣する。" },
+    { kanji: "閲覧", meaning: "Reading / Browsing", onyomi: "エツラン", kunyomi: "x", furigana: "えつらん", example_sentence: "ウェブサイトの閲覧履歴。" },
+    { kanji: "寡占", meaning: "Oligopoly", onyomi: "カセン", kunyomi: "すくな.い", furigana: "かせん", example_sentence: "市場が数社に寡占されている。" },
+    { kanji: "勧告", meaning: "Recommendation / Advice", onyomi: "カンコク", kunyomi: "すす.める", furigana: "かんこく", example_sentence: "改善勧告を受ける。" },
+    { kanji: "起訴", meaning: "Prosecution / Indictment", onyomi: "キソ", kunyomi: "お.こす", furigana: "きそ", example_sentence: "証拠不十分で不起訴になる。" },
+    { kanji: "棄却", meaning: "Rejection / Dismissal", onyomi: "キキャク", kunyomi: "す.てる", furigana: "ききゃく", example_sentence: "訴えが棄却された。" },
+    { kanji: "給付", meaning: "Payment / Benefit", onyomi: "キュウフ", kunyomi: "たま.う", furigana: "きゅうふ", example_sentence: "年金の給付が始まる。" },
+    { kanji: "享受", meaning: "Enjoyment / Receipt", onyomi: "キョウジュ", kunyomi: "う.ける", furigana: "きょうじゅ", example_sentence: "自由を享受する。" },
+    { kanji: "供述", meaning: "Statement / Deposition", onyomi: "キョウジュツ", kunyomi: "そな.える", furigana: "きょうじゅつ", example_sentence: "容疑者が供述を始める。" },
+    { kanji: "更生", meaning: "Renewal", onyomi: "コウセイ", kunyomi: "ふたた.び", furigana: "こうせい", example_sentence: "更生施設。" },
+    { kanji: "更迭", meaning: "Reshuffle / Dismissal", onyomi: "コウテツ", kunyomi: "x", furigana: "こうてつ", example_sentence: "大臣を更迭する。" },
+    { kanji: "公訴", meaning: "Public prosecution", onyomi: "コウソ", kunyomi: "x", furigana: "こうそ", example_sentence: "公訴を提起する。" },
+    { kanji: "控訴", meaning: "Appeal (to higher court)", onyomi: "コウソ", kunyomi: "ひか.える", furigana: "こうそ", example_sentence: "判決を不服として控訴する。" },
+    { kanji: "拘留", description: "Detention", onyomi: "コウリュウ", kunyomi: "とど.める", furigana: "こうりゅう", example_sentence: "十日間の拘留が決まった。" },
+    { kanji: "購読", meaning: "Subscription", onyomi: "コウドク", kunyomi: "あがな.う", furigana: "こうどく", example_sentence: "新聞を定期購読する。" },
+    { kanji: "更迭", meaning: "Change / Shake-up", onyomi: "コウテツ", kunyomi: "x", furigana: "こうてつ", example_sentence: "内閣の更迭。" },
+    { kanji: "債権", meaning: "Credit / Debt", onyomi: "サイケン", kunyomi: "x", furigana: "さいけん", example_sentence: "債権を回収する。" },
+    { kanji: "採択", meaning: "Adoption / Selection", onyomi: "サイタク", kunyomi: "えら.ぶ", furigana: "さいたく", example_sentence: "議案が採択された。" },
+    { kanji: "裁判", meaning: "Trial / Judgment", onyomi: "サイバン", kunyomi: "た.つ", furigana: "さいばん", example_sentence: "裁判員制度に参加する。" },
+    { kanji: "執行", meaning: "Execution / Enforcement", onyomi: "シッコウ", kunyomi: "と.りおこなう", furigana: "しっこう", example_sentence: "刑を執行する。" },
+    { kanji: "質疑", meaning: "Questioning", onyomi: "シツギ", kunyomi: "ただ.す", furigana: "しつぎ", example_sentence: "質疑応答の時間。" },
+    { kanji: "失効", meaning: "Expiration / Lapsing", onyomi: "シッコウ", kunyomi: "うしな.う", furigana: "しっこう", example_sentence: "免許が失効してしまった。" },
+    { kanji: "収賄", meaning: "Bribery / Corruption", onyomi: "シュウワイ", kunyomi: "まいない", furigana: "しゅうわい", example_sentence: "収賄罪で逮捕される。" },
+    { kanji: "充足", meaning: "Sufficiency / Satisfaction", onyomi: "ジュウソク", kunyomi: "み.たす", furigana: "じゅうそく", example_sentence: "要件を充足している。" },
+    { kanji: "出訴", meaning: "Lawsuit", onyomi: "シュッソ", kunyomi: "うった.える", furigana: "しゅっそ", example_sentence: "出訴期限が迫っている。" },
+    { kanji: "渉外", meaning: "Public relations / Liaison", onyomi: "ショウガイ", kunyomi: "わた.る", furigana: "しょうがい", example_sentence: "渉外担当の仕事。" },
+    { kanji: "承継", meaning: "Succession / Inheritance", onyomi: "ショウケイ", kunyomi: "う.ける", furigana: "しょうけい", example_sentence: "事業を承継する。" },
+    { kanji: "譲渡", meaning: "Transfer", onyomi: "ジョウト", kunyomi: "ゆず.る", furigana: "じょうと", example_sentence: "土地を譲渡する。" },
+    { kanji: "審議", meaning: "Deliberation", onyomi: "シンギ", kunyomi: "つまび.らか", furigana: "しんぎ", example_sentence: "法案を審議する。" },
+    { kanji: "申告", meaning: "Declaration / Report", onyomi: "シンコク", kunyomi: "もう.す", furigana: "しんこく", example_sentence: "確定申告を行う。" },
+    { kanji: "振興", meaning: "Promotion", onyomi: "シンコウ", kunyomi: "ふる.う", furigana: "しんこう", example_sentence: "観光の振興を図る。" },
+    { kanji: "浸透", meaning: "Permeation / Penetration", onyomi: "シントウ", kunyomi: "ひた.す", furigana: "しんとう", example_sentence: "新ルールが浸透する。" },
+    { kanji: "是正", meaning: "Correction / Revision", onyomi: "ゼセイ", kunyomi: "ただ.す", furigana: "ぜせい", example_sentence: "格差を是正する。" },
+    { kanji: "訴追", meaning: "Prosecution", onyomi: "ソツイ", kunyomi: "うった.える", furigana: "そつい", example_sentence: "刑事訴追を受ける。" },
+    { kanji: "訴訟", meaning: "Litigation", onyomi: "ソショウ", kunyomi: "うった.える", furigana: "そしょう", example_sentence: "民事訴訟を起こす。" },
+    { kanji: "贈賄", meaning: "Bribery (giving)", onyomi: "ゾウワイ", kunyomi: "おく.る", furigana: "ぞうわい", example_sentence: "贈賄側の責任を問う。" },
+    { kanji: "貸借", meaning: "Loan / Debit and credit", onyomi: "タイシャク", kunyomi: "か.りか.し", furigana: "たいしゃく", example_sentence: "貸借対照表（B/S）。" },
+    { kanji: "怠慢", meaning: "Negligence / Laziness", onyomi: "タイマン", kunyomi: "おこた.る", furigana: "たいまん", example_sentence: "職務怠慢を責められる。" },
+    { kanji: "妥当", meaning: "Validity / Propriety", onyomi: "ダトウ", kunyomi: "x", furigana: "だとう", example_sentence: "その判断は妥当だ。" },
+    { kanji: "中継", meaning: "Relay / Broadcasting", onyomi: "チュウケイ", kunyomi: "つ.ぐ", furigana: "ちゅうけい", example_sentence: "現場から生中継する。" },
+    { kanji: "仲裁", meaning: "Arbitration / Mediation", onyomi: "チュウサイ", kunyomi: "なか", furigana: "ちゅうさい", example_sentence: "争いの仲裁に入る。" },
+    { kanji: "重複", meaning: "Duplication", onyomi: "チョウフク", kunyomi: "かさ.なる", furigana: "ちょうふく", example_sentence: "内容が重複している。" },
+    { kanji: "撤回", meaning: "Withdrawal / Retraction", onyomi: "テッカイ", kunyomi: "おさ.める", furigana: "てっかい", example_sentence: "発言を撤回する。" },
+    { kanji: "転換", meaning: "Conversion", onyomi: "テンカン", kunyomi: "か.える", furigana: "てんかん", example_sentence: "気分の転換。" },
+    { kanji: "等価", meaning: "Equivalent value", onyomi: "トウカ", kunyomi: "ひと.しい", furigana: "とうか", example_sentence: "等価交換の法則。" },
+    { kanji: "統括", meaning: "Integration / Control", onyomi: "トウカツ", kunyomi: "くく.る", furigana: "とうかつ", example_sentence: "部門を統括するマネージャー。" },
+    { kanji: "答申", meaning: "Report", onyomi: "トウシン", kunyomi: "こた.える", furigana: "とうしん", example_sentence: "諮問機関の答申。" },
+    { kanji: "淘汰", meaning: "Selection / Weeding out", onyomi: "トウタ", kunyomi: "よな.げる", furigana: "とうた", example_sentence: "不適格なものが淘汰される。" },
+    { kanji: "督促", meaning: "Urging", onyomi: "トクソク", kunyomi: "せ.かす", furigana: "トクソク", example_sentence: "納期の督促。" },
+    { kanji: "独占", meaning: "Monopoly", onyomi: "ドクセン", kunyomi: "ひと.りじめ", furigana: "どくせん", example_sentence: "独占禁止法。" },
+    { kanji: "特許", meaning: "Patent", onyomi: "トッキョ", kunyomi: "ゆる.す", furigana: "とっきょ", example_sentence: "特許を出願する。" },
+    { kanji: "配分", meaning: "Allocation / Distribution", onyomi: "ハイブン", kunyomi: "くば.る", furigana: "はいぶん", example_sentence: "利益を配分する。" },
+    { kanji: "廃止", meaning: "Abolition / Discontinuance", onyomi: "ハイシ", kunyomi: "すた.れる", furigana: "はいし", example_sentence: "古い制度を廃止する。" },
+    { kanji: "背任", meaning: "Breach of trust", onyomi: "ハイニン", kunyomi: "そむ.く", furigana: "はいにん", example_sentence: "背任罪で訴えられる。" },
+    { kanji: "排斥", meaning: "Exclusion / Boycott", onyomi: "ハイセキ", kunyomi: "しりぞ.ける", furigana: "はいせき", example_sentence: "異分子を排斥する。" },
+    { kanji: "派遣", meaning: "Dispatch", onyomi: "ハケン", kunyomi: "つか.わす", furigana: "はけん", example_sentence: "労働者派遣法。" },
+    { kanji: "波及", meaning: "Influence / Spread", onyomi: "ハキュウ", kunyomi: "およ.ぶ", furigana: "はきゅう", example_sentence: "他業界への波及効果。" },
+    { kanji: "破綻", meaning: "Failure / Bankruptcy", onyomi: "ハタン", kunyomi: "ほころ.びる", furigana: "はたん", example_sentence: "経営が破綻する。" },
+    { kanji: "抜本", meaning: "Drastic / Radical", onyomi: "バッポン", kunyomi: "ぬ.く", furigana: "ばっぽん", example_sentence: "抜本的な改革。" },
+    { kanji: "頒布", meaning: "Distribution", onyomi: "ハンプ", kunyomi: "x", furigana: "はんぷ", example_sentence: "サンプルを無償で頒布する。" },
+    { kanji: "批准", meaning: "Ratification", onyomi: "ヒジュン", kunyomi: "みずか.ら", furigana: "ひじゅん", example_sentence: "条約を批准する。" },
+    { kanji: "不渡", meaning: "Dishonor (of check)", onyomi: "フワタリ", kunyomi: "わた.る", furigana: "ふわたり", example_sentence: "不渡り手形を出す。" },
+    { kanji: "払込", meaning: "Payment / Deposit", onyomi: "ハライコミ", kunyomi: "はら.う", furigana: "はらいこみ", example_sentence: "資本金の払込。" },
+    { kanji: "賦課", meaning: "Levy", onyomi: "フカ", kunyomi: "x", furigana: "ふか", example_sentence: "会費を賦課する。" },
+    { kanji: "普遍", meaning: "Universality", onyomi: "フヘン", kunyomi: "あまね.く", furigana: "ふへん", example_sentence: "普遍的な真理。" },
+    { kanji: "浮揚", meaning: "Buoyancy / Lifting up", onyomi: "フヨウ", kunyomi: "う.く", furigana: "ふよう", example_sentence: "景気浮揚策。" },
+    { kanji: "扶養", meaning: "Support / Maintenance", onyomi: "フヨウ", kunyomi: "やしな.う", furigana: "ふよう", example_sentence: "扶養家族。" },
+    { kanji: "振替", meaning: "Transfer", onyomi: "フリカエ", kunyomi: "ふ.る", furigana: "ふりかえ", example_sentence: "口座振替を利用する。" },
+    { kanji: "不履行", meaning: "Non-fulfillment / Default", onyomi: "フリコウ", kunyomi: "ふ.む", furigana: "ふりこう", example_sentence: "債務不履行（デフォルト）。" },
+    { kanji: "便宜", meaning: "Convenience", onyomi: "ベンギ", kunyomi: "x", furigana: "べんぎ", example_sentence: "宿泊の便宜を図る。" },
+    { kanji: "弁済", meaning: "Payment / Settlement", onyomi: "ベンサイ", kunyomi: "わきま.える", furigana: "べんさい", example_sentence: "借金を弁済する。" },
+    { kanji: "方策", meaning: "Plan / Policy", onyomi: "ホウサク", kunyomi: "x", furigana: "ほうさく", example_sentence: "打開の方策を練る。" }
+];
+
+// App State
+let currentIndex = 0;
+let currentDeck = [...kanjiData];
+let filterType = 'all'; // 'all' or 'review'
+let reviewIds = JSON.parse(localStorage.getItem('kanji_reviews')) || [];
+
+const cardEl = document.getElementById('card-element');
+const progressBar = document.getElementById('progress-bar');
+
+// Initialize
+function init() {
+    loadDeck();
+    renderCard();
+    updateStats();
+}
+
+function loadDeck() {
+    if (filterType === 'review') {
+        currentDeck = kanjiData.filter((_, index) => reviewIds.includes(index));
+        if (currentDeck.length === 0) {
+            alert("No review cards yet! Mark some cards as 'Again'.");
+            setFilter('all');
+            return;
+        }
+    } else {
+        currentDeck = [...kanjiData];
+    }
+    currentIndex = 0;
+}
+
+function renderCard() {
+    if (currentDeck.length === 0) return;
+    
+    const data = currentDeck[currentIndex];
+    
+    // Reset flip
+    cardEl.classList.remove('is-flipped');
+    
+    // Front
+    document.getElementById('f-kanji').textContent = data.kanji;
+    
+    // Back
+    document.getElementById('b-meaning').textContent = data.meaning;
+    document.getElementById('b-onyomi').textContent = data.onyomi;
+    document.getElementById('b-kunyomi').textContent = data.kunyomi;
+    document.getElementById('b-furigana').textContent = data.furigana;
+    document.getElementById('b-sentence').textContent = data.example_sentence;
+}
+
+function flipCard() {
+    cardEl.classList.toggle('is-flipped');
+}
+
+function markCard(isCorrect) {
+    const originalIndex = kanjiData.findIndex(item => item.kanji === currentDeck[currentIndex].kanji);
+    
+    if (isCorrect) {
+        // Remove from review if it was there
+        reviewIds = reviewIds.filter(id => id !== originalIndex);
+    } else {
+        // Add to review if not already there
+        if (!reviewIds.includes(originalIndex)) {
+            reviewIds.push(originalIndex);
+        }
+    }
+    
+    localStorage.setItem('kanji_reviews', JSON.stringify(reviewIds));
+    updateStats();
+    nextCard();
+}
+
+function nextCard() {
+    currentIndex = (currentIndex + 1) % currentDeck.length;
+    renderCard();
+    updateStats();
+}
+
+function updateStats() {
+    const total = currentDeck.length;
+    const current = currentIndex + 1;
+    document.getElementById('card-count').textContent = `Card: ${current} / ${total}`;
+    document.getElementById('score-count').textContent = `Review Pool: ${reviewIds.length}`;
+    
+    const progress = (current / total) * 100;
+    progressBar.style.width = `${progress}%`;
+}
+
+function setFilter(type) {
+    filterType = type;
+    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+    document.getElementById(type === 'all' ? 'btn-all' : 'btn-review').classList.add('active');
+    loadDeck();
+    renderCard();
+    updateStats();
+}
+
+function shuffleCards() {
+    currentDeck.sort(() => Math.random() - 0.5);
+    currentIndex = 0;
+    renderCard();
+    updateStats();
+}
+
+function resetProgress() {
+    if (confirm("Reset all review data?")) {
+        reviewIds = [];
+        localStorage.removeItem('kanji_reviews');
+        setFilter('all');
+    }
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') flipCard();
+    if (e.code === 'ArrowRight' || e.code === 'Digit1') markCard(true);
+    if (e.code === 'ArrowLeft' || e.code === 'Digit2') markCard(false);
+});
+
+// Run
+init();
+</script>
+
+</body>
+</html>
